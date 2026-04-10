@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>React 雲端餐廳 (HTML版)</title>
+  
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 引入 Lucide 圖示庫 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* 聊天視窗滑入動畫 */
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-in {
+      animation: slideIn 0.3s ease-out forwards;
+    }
+    
+    /* 打字指示器動畫 */
+    .typing-dot {
+      animation: typing 1.4s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    
+    @keyframes typing {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+
+    /* 隱藏元素用 */
+    .hidden-view {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gray-50 font-sans selection:bg-orange-200">
+
+  <!-- 頂部導航欄 -->
+  <header class="bg-white shadow-sm sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('menu')">
+        <div class="bg-orange-500 text-white p-2 rounded-xl">
+          <span class="text-xl font-bold">🍔</span>
+        </div>
+        <h1 class="text-xl font-bold text-gray-800">雲端餐廳 (HTML版)</h1>
+      </div>
+      
+      <button onclick="switchView('cart')" class="relative p-2 text-gray-600 hover:bg-orange-50 rounded-full transition-colors">
+        <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+        <span id="cart-badge" class="hidden absolute top-0 right-0 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center translate-x-1 -translate-y-1">
+          0
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. 菜單視圖 -->
+  <main id="view-menu" class="max-w-5xl mx-auto px-4 py-8 mb-20 block">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">為您推薦的美味</h2>
+    <div id="menu-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- 菜單項目由 JS 動態生成 -->
+    </div>
+  </main>
+
+  <!-- 2. 購物車視圖 -->
+  <main id="view-cart" class="max-w-2xl mx-auto px-4 py-8 mb-20 hidden-view">
+    <button onclick="switchView('menu')" class="flex items-center gap-1 text-gray-500 hover:text-orange-600 mb-6 font-medium">
+      <i data-lucide="chevron-left" class="w-5 h-5"></i> 繼續購物
+    </button>
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">您的購物車</h2>
+    <div id="cart-container">
+      <!-- 購物車內容由 JS 動態生成 -->
+    </div>
+  </main>
+
+  <!-- 3. 結帳視圖 -->
+  <main id="view-checkout" class="max-w-2xl mx-auto px-4 py-8 mb-20 hidden-view">
+    <button onclick="switchView('cart')" class="flex items-center gap-1 text-gray-500 hover:text-orange-600 mb-6 font-medium">
+      <i data-lucide="chevron-left" class="w-5 h-5"></i> 回到購物車
+    </button>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+        <h2 class="text-xl font-bold text-gray-800">填寫外送資訊</h2>
+        <span class="font-bold text-orange-600" id="checkout-total">總金額: $0</span>
+      </div>
+      <form id="checkout-form" class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">姓名</label>
+          <input required type="text" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none" placeholder="請輸入姓名" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">聯絡電話</label>
+          <input required type="tel" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none" placeholder="0912-345-678" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">外送地址</label>
+          <textarea required rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none" placeholder="請輸入詳細地址"></textarea>
+        </div>
+        <div class="pt-4">
+          <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3.5 rounded-xl transition-colors text-lg">
+            確認送出訂單
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <!-- 4. 成功視圖 -->
+  <main id="view-success" class="max-w-2xl mx-auto px-4 py-16 mb-20 text-center hidden-view">
+    <i data-lucide="check-circle" class="w-20 h-20 mx-auto text-green-500 mb-6"></i>
+    <h2 class="text-3xl font-bold text-gray-800 mb-4">訂單已成功送出！</h2>
+    <p class="text-gray-500 mb-8">廚房已開始準備您的餐點，預計 30 分鐘內送達。</p>
+    <button onclick="switchView('menu')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-8 rounded-xl transition-colors">
+      回到首頁
+    </button>
+  </main>
+
+  <!-- AI 聊天機器人 Widget -->
+  <div class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end">
+    
+    <!-- 聊天視窗 -->
+    <div id="chat-window" class="hidden-view bg-white w-[90vw] sm:w-80 h-[500px] max-h-[80vh] rounded-2xl shadow-2xl border border-gray-200 mb-4 flex flex-col overflow-hidden animate-slide-in">
+      <!-- 標題列 -->
+      <div class="bg-orange-500 p-4 text-white flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bot" class="w-5 h-5"></i>
+          <h3 class="font-bold">美味小幫手 AI</h3>
+        </div>
+        <button onclick="toggleChat()" class="text-white hover:text-orange-200 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <!-- 對話內容區 -->
+      <div id="chat-messages" class="flex-1 p-4 overflow-y-auto bg-gray-50 flex flex-col gap-3">
+        <!-- 訊息由 JS 動態插入 -->
+      </div>
+
+      <!-- 打字指示器 (預設隱藏) -->
+      <div id="typing-indicator" class="hidden-view px-4 pb-4 bg-gray-50 flex gap-2 max-w-[85%] self-start">
+        <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+        </div>
+        <div class="p-3 rounded-2xl bg-white border border-gray-200 flex items-center gap-1 rounded-tl-sm">
+          <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+          <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+          <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+        </div>
+      </div>
+
+      <!-- 輸入區 -->
+      <form id="chat-form" class="p-3 bg-white border-t border-gray-100 flex gap-2 shrink-0">
+        <input 
+          type="text" 
+          id="chat-input"
+          placeholder="問我關於菜單的問題..."
+          class="flex-1 px-3 py-2 bg-gray-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500"
+          autocomplete="off"
+        />
+        <button 
+          type="submit" 
+          id="chat-submit-btn"
+          class="bg-orange-500 text-white p-2 rounded-xl disabled:opacity-50 hover:bg-orange-600 transition-colors"
+        >
+          <i data-lucide="send" class="w-5 h-5 cursor-pointer"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- 懸浮按鈕 -->
+    <button 
+      onclick="toggleChat()"
+      class="bg-orange-500 hover:bg-orange-600 text-white w-14 h-14 rounded-full shadow-lg transition-transform hover:scale-105 flex items-center justify-center relative"
+    >
+      <i id="chat-toggle-icon" data-lucide="message-circle" class="w-7 h-7"></i>
+      <span id="chat-notification" class="absolute -top-1 -right-1 flex h-4 w-4">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500"></span>
+      </span>
+    </button>
+  </div>
+
+  <script>
+    // --- 系統設定與資料 ---
+    const apiKey = ""; // 系統會自動注入或請填入您的 Gemini API Key
+    
+    const MENU_ITEMS = [
+      { id: 1, name: '經典牛肉漢堡', price: 150, category: '主食', emoji: '🍔', desc: '多汁牛肉排搭配新鮮生菜、番茄與特製醬汁' },
+      { id: 2, name: '瑪格麗特披薩', price: 280, category: '主食', emoji: '🍕', desc: '新鮮番茄、莫札瑞拉起司與羅勒葉的經典義式風味' },
+      { id: 3, name: '綜合握壽司', price: 320, category: '主食', emoji: '🍣', desc: '每日嚴選新鮮漁獲，包含鮭魚、鮪魚、鮮蝦等8貫' },
+      { id: 4, name: '松露薯條', price: 90, category: '點心', emoji: '🍟', desc: '金黃酥脆的薯條，淋上濃郁松露油與帕瑪森起司' },
+      { id: 5, name: '冰鎮可樂', price: 40, category: '飲料', emoji: '🥤', desc: '清涼解渴，吃速食的最佳拍檔' },
+      { id: 6, name: '珍珠奶茶', price: 65, category: '飲料', emoji: '🧋', desc: '香濃奶茶搭配Q彈珍珠，台灣經典美味' },
+    ];
+
+    const SYSTEM_PROMPT = `
+你是一個名為「美味小幫手」的 AI 客服機器人，服務於「React 雲端餐廳」。
+你的任務是協助顧客點餐、解答菜單問題、並提供推薦。
+請保持熱情、友善、且有禮貌的語氣。回答盡量簡潔有力。
+
+目前的菜單與價格如下：
+- 主食：經典牛肉漢堡 ($150)、瑪格麗特披薩 ($280)、綜合握壽司 ($320)
+- 點心：松露薯條 ($90)
+- 飲料：冰鎮可樂 ($40)、珍珠奶茶 ($65)
+
+如果顧客不知道吃什麼，你可以主動推薦熱門組合。
+如果顧客詢問非餐飲相關問題，請委婉地引導回點餐話題。
+`;
+
+    // --- 狀態變數 ---
+    let cart = [];
+    let isChatOpen = false;
+    let isTyping = false;
+    let chatHistory = [
+      { role: 'model', text: '您好！我是美味小幫手 🤖，請問今天想吃點什麼呢？' }
+    ];
+
+    // --- 初始化 ---
+    document.addEventListener('DOMContentLoaded', () => {
+      renderMenu();
+      renderChatHistory();
+      lucide.createIcons(); // 初始化圖示
+      
+      // 綁定結帳表單送出事件
+      document.getElementById('checkout-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        cart = []; // 清空購物車
+        updateCartBadge();
+        switchView('success');
+      });
+
+      // 綁定聊天表單送出事件
+      document.getElementById('chat-form').addEventListener('submit', handleSendMessage);
+    });
+
+    // --- 視圖切換邏輯 ---
+    function switchView(viewName) {
+      const views = ['menu', 'cart', 'checkout', 'success'];
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden-view');
+      });
+      document.getElementById(`view-${viewName}`).classList.remove('hidden-view');
+      
+      if (viewName === 'cart') renderCart();
+      if (viewName === 'checkout') {
+        document.getElementById('checkout-total').innerText = `總金額: $${getCartTotal()}`;
+      }
+      window.scrollTo(0, 0);
+    }
+
+    // --- 菜單與購物車邏輯 ---
+    function renderMenu() {
+      const menuGrid = document.getElementById('menu-grid');
+      menuGrid.innerHTML = MENU_ITEMS.map(item => `
+        <div class="bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden flex flex-col">
+          <div class="h-40 bg-orange-50 flex items-center justify-center text-7xl">${item.emoji}</div>
+          <div class="p-5 flex flex-col flex-grow">
+            <div class="flex justify-between items-start mb-2">
+              <h3 class="text-lg font-bold text-gray-800">${item.name}</h3>
+              <span class="font-semibold text-orange-600">$${item.price}</span>
+            </div>
+            <p class="text-gray-500 text-sm mb-4 flex-grow">${item.desc}</p>
+            <button onclick="addToCart(${item.id})" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i> 加入購物車
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addToCart(id) {
+      const item = MENU_ITEMS.find(i => i.id === id);
+      const existing = cart.find(i => i.id === id);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({ ...item, quantity: 1 });
+      }
+      updateCartBadge();
+    }
+
+    function updateQuantity(id, delta) {
+      const itemIndex = cart.findIndex(i => i.id === id);
+      if (itemIndex > -1) {
+        cart[itemIndex].quantity += delta;
+        if (cart[itemIndex].quantity <= 0) {
+          cart.splice(itemIndex, 1);
+        }
+      }
+      updateCartBadge();
+      renderCart();
+    }
+
+    function getCartTotal() {
+      return cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    }
+
+    function getCartCount() {
+      return cart.reduce((sum, item) => sum + item.quantity, 0);
+    }
+
+    function updateCartBadge() {
+      const count = getCartCount();
+      const badge = document.getElementById('cart-badge');
+      if (count > 0) {
+        badge.innerText = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-container');
+      
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-10 text-center shadow-sm border border-gray-100">
+            <i data-lucide="shopping-bag" class="w-12 h-12 mx-auto text-gray-300 mb-4"></i>
+            <p class="text-gray-500 mb-4">購物車目前是空的</p>
+            <button onclick="switchView('menu')" class="bg-orange-500 text-white px-6 py-2 rounded-xl font-medium">去逛逛菜單</button>
+          </div>
+        `;
+      } else {
+        const itemsHtml = cart.map(item => `
+          <div class="py-4 flex items-center justify-between first:pt-0 last:pb-0">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 bg-orange-50 rounded-xl flex items-center justify-center text-3xl">${item.emoji}</div>
+              <div>
+                <h4 class="font-bold text-gray-800">${item.name}</h4>
+                <p class="text-gray-500 text-sm">$${item.price}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <button onclick="updateQuantity(${item.id}, -1)" class="p-1.5 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200">
+                <i data-lucide="minus" class="w-4 h-4"></i>
+              </button>
+              <span class="font-medium w-6 text-center">${item.quantity}</span>
+              <button onclick="updateQuantity(${item.id}, 1)" class="p-1.5 rounded-full bg-orange-100 text-orange-600 hover:bg-orange-200">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="p-6 divide-y divide-gray-100">
+              ${itemsHtml}
+            </div>
+            <div class="bg-gray-50 p-6 border-t border-gray-100">
+              <div class="flex justify-between items-center mb-6">
+                <span class="text-gray-600 font-medium">總計</span>
+                <span class="text-2xl font-bold text-orange-600">$${getCartTotal()}</span>
+              </div>
+              <button onclick="switchView('checkout')" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3.5 rounded-xl transition-colors text-lg">
+                前往結帳
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // --- AI 聊天機器人邏輯 ---
+    function toggleChat() {
+      isChatOpen = !isChatOpen;
+      const windowEl = document.getElementById('chat-window');
+      const iconEl = document.getElementById('chat-toggle-icon');
+      const notifEl = document.getElementById('chat-notification');
+
+      if (isChatOpen) {
+        windowEl.classList.remove('hidden-view');
+        iconEl.setAttribute('data-lucide', 'x');
+        if(notifEl) notifEl.classList.add('hidden-view'); // 隱藏紅點
+        scrollToChatBottom();
+      } else {
+        windowEl.classList.add('hidden-view');
+        iconEl.setAttribute('data-lucide', 'message-circle');
+      }
+      lucide.createIcons();
+    }
+
+    function renderChatHistory() {
+      const container = document.getElementById('chat-messages');
+      container.innerHTML = chatHistory.map(msg => {
+        const isUser = msg.role === 'user';
+        return `
+          <div class="flex gap-2 max-w-[85%] ${isUser ? 'self-end flex-row-reverse' : 'self-start'}">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isUser ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600'}">
+              <i data-lucide="${isUser ? 'user' : 'bot'}" class="w-4 h-4"></i>
+            </div>
+            <div class="p-3 rounded-2xl text-sm ${isUser ? 'bg-orange-500 text-white rounded-tr-sm' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-sm'}">
+              ${msg.text}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+      scrollToChatBottom();
+    }
+
+    function scrollToChatBottom() {
+      const container = document.getElementById('chat-messages');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      if (isTyping) return;
+      
+      const inputEl = document.getElementById('chat-input');
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      // 1. 顯示使用者訊息
+      inputEl.value = '';
+      chatHistory.push({ role: 'user', text: text });
+      renderChatHistory();
+
+      // 2. 顯示打字中狀態
+      isTyping = true;
+      document.getElementById('typing-indicator').classList.remove('hidden-view');
+      document.getElementById('chat-submit-btn').disabled = true;
+      inputEl.disabled = true;
+      scrollToChatBottom();
+
+      // 3. 呼叫 API
+      const reply = await callGeminiAPI(text);
+
+      // 4. 顯示 AI 回覆
+      isTyping = false;
+      document.getElementById('typing-indicator').classList.add('hidden-view');
+      document.getElementById('chat-submit-btn').disabled = false;
+      inputEl.disabled = false;
+      inputEl.focus();
+      
+      chatHistory.push({ role: 'model', text: reply });
+      renderChatHistory();
+    }
+
+    async function callGeminiAPI(userText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+      
+      const contents = chatHistory.map(msg => ({
+        role: msg.role === 'user' ? 'user' : 'model',
+        parts: [{ text: msg.text }]
+      }));
+      contents.push({ role: 'user', parts: [{ text: userText }] });
+
+      const payload = {
+        contents,
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
+      };
+
+      let delay = 1000;
+      for (let i = 0; i < 5; i++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          
+          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+          const data = await response.json();
+          const aiResponseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!aiResponseText) throw new Error("無效的 API 回應");
+          
+          return aiResponseText;
+        } catch (error) {
+          console.error(`Gemini API 呼叫失敗 (嘗試 ${i + 1}/5):`, error);
+          if (i === 4) return "抱歉，我現在有點忙不過來，請稍後再試。";
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+    }
+  </script>
+</body>
+</html>

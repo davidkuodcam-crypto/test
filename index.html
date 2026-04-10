@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>雲端餐廳 (HTML版)</title>
+  <title>React 雲端餐廳 (前後端分離版)</title>
   
   <!-- 引入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -48,7 +48,7 @@
         <div class="bg-orange-500 text-white p-2 rounded-xl">
           <span class="text-xl font-bold">🍔</span>
         </div>
-        <h1 class="text-xl font-bold text-gray-800">雲端餐廳 (HTML版)</h1>
+        <h1 class="text-xl font-bold text-gray-800">雲端餐廳 (HTML+Vercel版)</h1>
       </div>
       
       <button onclick="switchView('cart')" class="relative p-2 text-gray-600 hover:bg-orange-50 rounded-full transition-colors">
@@ -142,7 +142,7 @@
         <!-- 訊息由 JS 動態插入 -->
       </div>
 
-      <!-- 打字指示器 (預設隱藏) -->
+      <!-- 打字指示器 -->
       <div id="typing-indicator" class="hidden-view px-4 pb-4 bg-gray-50 flex gap-2 max-w-[85%] self-start">
         <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
           <i data-lucide="bot" class="w-4 h-4"></i>
@@ -159,7 +159,7 @@
         <input 
           type="text" 
           id="chat-input"
-          placeholder="問我關於菜單的問題..."
+          placeholder="跟機器人點餐 (例如：我要一個漢堡)..."
           class="flex-1 px-3 py-2 bg-gray-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500"
           autocomplete="off"
         />
@@ -187,9 +187,8 @@
   </div>
 
   <script>
-    // --- 系統設定與資料 ---
-    const apiKey = ""; // 系統會自動注入或請填入您的 Gemini API Key
-    
+    // --- 菜單資料 ---
+    // 注意：這裡的資料庫必須和後端 SYSTEM_PROMPT 中的 ID 和價格一致
     const MENU_ITEMS = [
       { id: 1, name: '經典牛肉漢堡', price: 150, category: '主食', emoji: '🍔', desc: '多汁牛肉排搭配新鮮生菜、番茄與特製醬汁' },
       { id: 2, name: '瑪格麗特披薩', price: 280, category: '主食', emoji: '🍕', desc: '新鮮番茄、莫札瑞拉起司與羅勒葉的經典義式風味' },
@@ -199,47 +198,31 @@
       { id: 6, name: '珍珠奶茶', price: 65, category: '飲料', emoji: '🧋', desc: '香濃奶茶搭配Q彈珍珠，台灣經典美味' },
     ];
 
-    const SYSTEM_PROMPT = `
-你是一個名為「美味小幫手」的 AI 客服機器人，服務於「React 雲端餐廳」。
-你的任務是協助顧客點餐、解答菜單問題、並提供推薦。
-請保持熱情、友善、且有禮貌的語氣。回答盡量簡潔有力。
-
-目前的菜單與價格如下：
-- 主食：經典牛肉漢堡 ($150)、瑪格麗特披薩 ($280)、綜合握壽司 ($320)
-- 點心：松露薯條 ($90)
-- 飲料：冰鎮可樂 ($40)、珍珠奶茶 ($65)
-
-如果顧客不知道吃什麼，你可以主動推薦熱門組合。
-如果顧客詢問非餐飲相關問題，請委婉地引導回點餐話題。
-`;
-
     // --- 狀態變數 ---
     let cart = [];
     let isChatOpen = false;
     let isTyping = false;
     let chatHistory = [
-      { role: 'model', text: '您好！我是美味小幫手 🤖，請問今天想吃點什麼呢？' }
+      { role: 'model', text: '您好！我是美味小幫手 🤖，您可以直接用語音或文字跟我點餐喔！' }
     ];
 
     // --- 初始化 ---
     document.addEventListener('DOMContentLoaded', () => {
       renderMenu();
       renderChatHistory();
-      lucide.createIcons(); // 初始化圖示
+      lucide.createIcons();
       
-      // 綁定結帳表單送出事件
       document.getElementById('checkout-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        cart = []; // 清空購物車
+        cart = []; 
         updateCartBadge();
         switchView('success');
       });
 
-      // 綁定聊天表單送出事件
       document.getElementById('chat-form').addEventListener('submit', handleSendMessage);
     });
 
-    // --- 視圖切換邏輯 ---
+    // --- 視圖切換 ---
     function switchView(viewName) {
       const views = ['menu', 'cart', 'checkout', 'success'];
       views.forEach(v => {
@@ -254,7 +237,7 @@
       window.scrollTo(0, 0);
     }
 
-    // --- 菜單與購物車邏輯 ---
+    // --- 購物車與菜單邏輯 ---
     function renderMenu() {
       const menuGrid = document.getElementById('menu-grid');
       menuGrid.innerHTML = MENU_ITEMS.map(item => `
@@ -274,15 +257,23 @@
       `).join('');
     }
 
-    function addToCart(id) {
+    // 更新支援一次加入多個數量的功能，供 AI 呼叫使用
+    function addToCart(id, qty = 1) {
       const item = MENU_ITEMS.find(i => i.id === id);
+      if (!item) return;
+
       const existing = cart.find(i => i.id === id);
       if (existing) {
-        existing.quantity += 1;
+        existing.quantity += qty;
       } else {
-        cart.push({ ...item, quantity: 1 });
+        cart.push({ ...item, quantity: qty });
       }
       updateCartBadge();
+      
+      // 如果用戶正在看購物車，即時更新畫面
+      if (!document.getElementById('view-cart').classList.contains('hidden-view')) {
+        renderCart();
+      }
     }
 
     function updateQuantity(id, delta) {
@@ -369,7 +360,7 @@
       lucide.createIcons();
     }
 
-    // --- AI 聊天機器人邏輯 ---
+    // --- AI 聊天機器人與後端串接 ---
     function toggleChat() {
       isChatOpen = !isChatOpen;
       const windowEl = document.getElementById('chat-window');
@@ -379,7 +370,7 @@
       if (isChatOpen) {
         windowEl.classList.remove('hidden-view');
         iconEl.setAttribute('data-lucide', 'x');
-        if(notifEl) notifEl.classList.add('hidden-view'); // 隱藏紅點
+        if(notifEl) notifEl.classList.add('hidden-view'); 
         scrollToChatBottom();
       } else {
         windowEl.classList.add('hidden-view');
@@ -432,56 +423,56 @@
       inputEl.disabled = true;
       scrollToChatBottom();
 
-      // 3. 呼叫 API
-      const reply = await callGeminiAPI(text);
+      // 3. 呼叫我們自己寫的 Vercel 後端 API
+      let aiReply = '';
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ history: chatHistory, message: text })
+        });
+        
+        if (!response.ok) {
+          throw new Error('無法連接到伺服器 (API 回應失敗)');
+        }
+        
+        const data = await response.json();
+        aiReply = data.reply;
 
-      // 4. 顯示 AI 回覆
+      } catch (error) {
+        console.error("呼叫後端 API 錯誤:", error);
+        aiReply = "抱歉，系統似乎有些連線問題。請確定您已成功部署後端程式並設定好金鑰。";
+      }
+
+      // 4. 解析 AI 回傳的隱藏指令 (ADD_CART / CHECKOUT)
+      let displayReply = aiReply;
+      
+      // 使用 Regex 解析購物車指令：[ADD_CART:id:數量]
+      const addRegex = /\[ADD_CART:(\d+):(\d+)\]/g;
+      let match;
+      while ((match = addRegex.exec(aiReply)) !== null) {
+        const itemId = parseInt(match[1]);
+        const itemQty = parseInt(match[2]);
+        addToCart(itemId, itemQty); 
+        // 隱藏指令字串，不讓使用者看到
+        displayReply = displayReply.replace(match[0], '');
+      }
+
+      // 解析結帳指令
+      if (aiReply.includes('[CHECKOUT]')) {
+        switchView('checkout');
+        displayReply = displayReply.replace(/\[CHECKOUT\]/g, '');
+      }
+
+      // 5. 顯示過濾指令後的乾淨回覆
       isTyping = false;
       document.getElementById('typing-indicator').classList.add('hidden-view');
       document.getElementById('chat-submit-btn').disabled = false;
       inputEl.disabled = false;
       inputEl.focus();
       
-      chatHistory.push({ role: 'model', text: reply });
+      chatHistory.push({ role: 'model', text: displayReply.trim() });
       renderChatHistory();
-    }
-
-    async function callGeminiAPI(userText) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-      
-      const contents = chatHistory.map(msg => ({
-        role: msg.role === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.text }]
-      }));
-      contents.push({ role: 'user', parts: [{ text: userText }] });
-
-      const payload = {
-        contents,
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
-      };
-
-      let delay = 1000;
-      for (let i = 0; i < 5; i++) {
-        try {
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          
-          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-          const data = await response.json();
-          const aiResponseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!aiResponseText) throw new Error("無效的 API 回應");
-          
-          return aiResponseText;
-        } catch (error) {
-          console.error(`Gemini API 呼叫失敗 (嘗試 ${i + 1}/5):`, error);
-          if (i === 4) return "抱歉，我現在有點忙不過來，請稍後再試。";
-          await new Promise(resolve => setTimeout(resolve, delay));
-          delay *= 2;
-        }
-      }
     }
   </script>
 </body>
